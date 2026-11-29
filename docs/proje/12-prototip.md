@@ -1,0 +1,75 @@
+# 12 · Yerel Prototip
+
+> Oluşturulma: 2026-11-28
+
+## Ne bu?
+
+Yeni sitenin tıklanabilir bir prototipi. Yalnızca bu bilgisayarda çalışır, internete açık değildir. Amaç, WordPress'e geçmeden önce düzeni, akışı ve metinleri birlikte netleştirmek. Onaylanan tasarım daha sonra WordPress blok temasına dönüştürülecek ([11](11-teknoloji-secimi.md)).
+
+## Çalıştırma
+
+| İş | Nasıl |
+|---|---|
+| Başlat | Proje klasöründeki **`baslat.bat`** dosyasına çift tıkla. Tarayıcıda http://localhost:3030 açılır. |
+| Durdur | **`durdur.bat`** dosyasına çift tıkla. |
+| Gereken | Node.js 18+ (bu bilgisayarda 24 kurulu). Ek paket kurulumu yok. |
+
+- Sunucu küçültülmüş bir pencerede çalışır. Hata olursa o pencereye bakılır.
+- `durdur.bat` yalnızca 3030 portundaki `node` sürecini kapatır, başka programlara dokunmaz.
+- Sunucu yalnızca `127.0.0.1` adresinde dinler, ağdaki başka cihazlar erişemez.
+
+## Sayfalar
+
+| Adres | İçerik |
+|---|---|
+| `/` | Ana sayfa: sağlık odaklı başlık + hızlı teklif formu, sağlık kartları, Tamamlayıcı/Özel karşılaştırma, diğer 7 ürün, Nasıl çalışır, Kaza bandı, Neden biz, SSS, iletişim |
+| `/sigorta/<ürün>` | **"Teklif Al" sekmesi:** kısa özet (ne işe yarar, kimler için, hazırlanacaklar) ve ürün seçili teklif formu. Mobilde form önce gelir |
+| `/sigorta/<ürün>/detaylar` | **"Detaylar" sekmesi:** giriş, "Neleri kapsar?" kutuları, "Bilmeniz gerekenler", ürüne özel SSS, yanda "Kısa bilgiler" ve teklif kartı. Tamamlayıcı ve Özel Sağlık'ta karşılaştırma da var |
+| `/teklif` | Teklif sayfası (`?urun=kasko` ile ürün seçili açılır) |
+| `/kaza-sonrasi` | Kaza sonrası adımlar. Dijital tutanak bağlantısı kapalı, doğrulanınca eklenecek |
+| `/hakkimizda`, `/iletisim` | Yer tutucularla |
+| `/kvkk`, `/cerez-politikasi` | Yer tutucu (hukuki metin bekleniyor) |
+| `/yonetim/teklifler` | **Yalnızca prototip:** gelen talepler, "pazarlama izni olanlar" filtresi, CSV indirme |
+| `/tekne_sigortasi.html` vb. | 301 yönlendirme örneği (eski adres → yeni adres) |
+
+## Gezinme kuralları
+
+- Ana sayfada ve listelerde **"Teklif al"** düğmesi `/sigorta/<ürün>`, **"İncele"** düğmesi `/sigorta/<ürün>/detaylar` adresine gider. Ürün kartının geri kalanına tıklamak da Teklif sekmesini açar.
+- Menüdeki ürün bağlantıları Teklif sekmesini açar.
+- Ürünlerimiz menüsünde açıklamalar kapalıdır. Bu davranış **tüm sütunlarda** (Sağlık, Araç, Ev, İşyeri ve Tekne) aynıdır: fare bir sütuna girince (ya da klavye odağı sütuna gelince) o sütundaki **tüm açıklamalar birlikte** kayarak açılır, sütundan çıkınca kapanır. Fare üzerindeki **satır** ayrıca maviye döner. Sütun zemini de fare üzerindeyken renk değiştirir. Fare üzerindeki **sütun yumuşak bir animasyonla genişler** (yaklaşık 0,45 sn), diğer sütunlar daralır. Menünün toplam genişliği ve yüksekliği sabit kalır, yalnızca sütunların eni değişir. Fare ayrılınca sütunlar eski oranlarına döner. Mobilde genişleme yoktur. Sağlık dışındaki ürünlerin menü açıklamaları `content.js` içinde `menuShort` alanındadır. "Hareketi azalt" ayarı açıksa animasyon kapanır.
+
+## Referanslardan alınanlar (yalnızca işlev, metin kopyalanmadı)
+
+- **Özmen Sigorta:** her ürünün ayrı sayfası, ürün kartları, "Nasıl çalışır" adımları, SSS, yüzen WhatsApp düğmesi, sabit telefon.
+- **Vizyon Sigorta:** üst kısımda ürün seçimi, sade ikonlu ürün kutuları, iletişim formu ve çalışma saatleri bloğu.
+- **Alınmayanlar:** TC kimlik no / plaka isteyen form, fiyat karşılaştırma, birden fazla şirket, üyelik/giriş, ilçe sayfaları, müşteri yorumları (gerçek ve izinli olmadıkça).
+
+## Teknik
+
+```
+prototip/
+├── server.js       ← Node sunucusu (bağımlılık yok), yönlendirmeler, form API
+├── content.js      ← site bilgileri, 10 ürün, SSS (metinler TASLAK)
+├── pages.js        ← sayfa şablonları
+├── public/         ← css/site.css, js/site.js, favicon.svg
+└── veri/           ← teklifler.jsonl (yerel test kayıtları, depoya girmez)
+```
+
+- **Form:** Ad, telefon, ürün, not, zorunlu KVKK onayı ve isteğe bağlı pazarlama onayı. Doğrulama hem tarayıcıda hem sunucuda yapılıyor. JavaScript kapalıyken de çalışır. Spam'e karşı gizli tuzak alanı var.
+- **Erişilebilirlik:** `lang="tr"`, "içeriğe geç" bağlantısı, landmark'lar, her alanda `label`, hata mesajları alana bağlı (`aria-describedby`), en az 44px dokunma hedefleri, görünür odak çerçevesi.
+- **Gizlilik:** Harici font, harita ya da analitik yok. Çerez kullanılmıyor. Formda IP adresi kaydedilmiyor.
+- **Güvenlik başlıkları:** CSP, nosniff, frame engeli. CSV dışa aktarımında Excel formül enjeksiyonuna karşı koruma var.
+- **Renkler:** `#00008F` ana renk. `#FF1721` yalnızca sayfanın en üstündeki ince çizgide.
+
+## Yer tutucular (site sahibinden beklenenler)
+
+`content.js` içinde: WhatsApp numarası (`90XXXXXXXXXX`), adres, çalışma saatleri, acente unvanı, levha kayıt no, e-posta doğrulaması. Ayrıca logo, fotoğraflar, Hakkımızda metni ve rakamlar. Dijital tutanak bağlantısı da bekleniyor.
+
+## Doğrulananlar (2026-11-28)
+
+- Bütün sayfalar 200, bilinmeyen adresler 404 döndü. Klasör dışına çıkma (`/../server.js`) engellendi.
+- Eski adres yönlendirmesi çalışıyor: `/tekne_sigortasi.html` → 301 → `/sigorta/tekne-sigortasi`.
+- Form: boş gönderimde alan hataları gösterildi ve odak ilk hatalı alana gitti. Geçerli gönderimde kayıt dosyaya yazıldı ve teşekkür sayfası açıldı.
+- Masaüstü (1024px) ve mobil (375px) görünüm kontrol edildi. Mobil menü ve ürün alt menüsü çalışıyor. Konsolda hata yok.
+- `baslat.bat` / `durdur.bat` çalıştırıldı ve durdurup yeniden başlatma denendi.
+- **Yapılmadı:** PageSpeed / Lighthouse ölçümü, ekran okuyucu testi.
