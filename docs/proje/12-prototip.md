@@ -10,12 +10,12 @@ Yeni sitenin tıklanabilir bir prototipi. Yalnızca bu bilgisayarda çalışır,
 
 | İş | Nasıl |
 |---|---|
-| Başlat | Proje klasöründeki **`baslat.bat`** dosyasına çift tıkla. Tarayıcıda http://localhost:3030 açılır. |
-| Durdur | **`durdur.bat`** dosyasına çift tıkla. |
+| Başlat | Windows: proje klasöründeki **`baslat.bat`** dosyasına çift tıkla. Linux/macOS: terminalde `./baslat.sh`. Tarayıcıda http://localhost:3030 açılır. |
+| Durdur | Windows: **`durdur.bat`** dosyasına çift tıkla. Linux/macOS: `./durdur.sh`. |
 | Gereken | Node.js 18+ (bu bilgisayarda 24 kurulu). Ek paket kurulumu yok. |
 
-- Sunucu küçültülmüş bir pencerede çalışır. Hata olursa o pencereye bakılır.
-- `durdur.bat` yalnızca 3030 portundaki `node` sürecini kapatır, başka programlara dokunmaz.
+- Windows'ta sunucu küçültülmüş bir pencerede çalışır, hata olursa o pencereye bakılır. Linux/macOS'ta arka planda çalışır, hata mesajları `prototip/.prototip.log` dosyasına yazılır.
+- `durdur.bat` / `durdur.sh` yalnızca 3030 portundaki `node` sürecini kapatır, başka programlara dokunmaz.
 - Sunucu yalnızca `127.0.0.1` adresinde dinler, ağdaki başka cihazlar erişemez.
 
 ## Sayfalar

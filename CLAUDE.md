@@ -47,13 +47,13 @@ Konu dosyaları `docs/proje/01…10` altında. Dosya alışverişi için kuralla
 
 ## Prototip
 
-- `prototip/` klasöründe bağımlılığı olmayan bir Node.js sunucusu var. Başlatmak için `baslat.bat`, durdurmak için `durdur.bat` kullanılır. Adres http://localhost:3030 (yalnızca 127.0.0.1). Ayrıntı: [docs/proje/12-prototip.md](docs/proje/12-prototip.md).
+- `prototip/` klasöründe bağımlılığı olmayan bir Node.js sunucusu var. Başlatmak için `baslat.bat` (Linux/macOS: `baslat.sh`), durdurmak için `durdur.bat` (Linux/macOS: `durdur.sh`) kullanılır. Adres http://localhost:3030 (yalnızca 127.0.0.1). Ayrıntı: [docs/proje/12-prototip.md](docs/proje/12-prototip.md).
 - İçerik `prototip/content.js`, şablonlar `prototip/pages.js` dosyasında. `server.js` ya da `pages.js` değişirse sunucu yeniden başlatılır. CSS ve JS değişikliklerinde sayfayı yenilemek yeterli.
 - npm paketi eklenmez. Harici font, CDN ya da analitik yüklenmez. Tek istisna Google Haritalar: yalnızca ziyaretçi "Haritayı göster" düğmesine basınca yüklenir (`mapWidget()`), sayfa açılışında Google'a istek gitmez.
 - Fotoğraflar `prototip/public/img/` klasöründen sunulur. Yalnızca lisansı uygun stok fotoğraflar (Unsplash, Unsplash+ hariç) ya da site sahibinin kendi fotoğrafları kullanılır. Yeni fotoğraf indirmeden önce dosya adı, kaynak ve boyut bildirilip onay alınır. Kurallar ve kaynak listesi: [docs/proje/13-gorseller.md](docs/proje/13-gorseller.md). Fotoğraflar `photo()` yardımcısıyla eklenir (srcset, width/height, lazy).
 - **Fotoğraflarda yerli görünüm önceliklidir:** Türkiye'de çekilmiş mekânlar (İstanbul, Ege vb.) ve yerli görünümlü kişiler seçilir, özellikle İletişim gibi insan odaklı sayfalarda. Kişilerin uyruğu doğrulanamadığı için bu konuda iddiada bulunulmaz.
 - `prototip/veri/` test kayıtları içindir (teklifler ve hasar fotoğrafları), depoya girmez. Test bittiğinde temizlenir.
-- Telefonda test: `telefonda-test.bat` prototipi aynı Wi-Fi ağına açar (HOST=0.0.0.0). Yalnızca güvenilir ağda kullanılır, iş bitince `durdur.bat` çalıştırılır.
+- Telefonda test: `telefonda-test.bat` (Linux/macOS: `telefonda-test.sh`) prototipi aynı Wi-Fi ağına açar (HOST=0.0.0.0). Yalnızca güvenilir ağda kullanılır, iş bitince `durdur.bat` / `durdur.sh` çalıştırılır.
 - Telefon özelliklerinde tarayıcı sınırlarına uyulur ve kullanıcıya açıkça söylenir. Örneğin bir web sitesi aramayı kendiliğinden başlatamaz, `tel:` bağlantısı her zaman bir onay ister.
 - Prototip, sonradan WordPress blok temasına dönüştürülecek şekilde sade tutulur.
 
