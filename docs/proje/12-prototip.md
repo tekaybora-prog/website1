@@ -28,8 +28,10 @@ Yeni sitenin tıklanabilir bir prototipi. Yalnızca bu bilgisayarda çalışır,
 | `/teklif` | Teklif sayfası (`?urun=kasko` ile ürün seçili açılır) |
 | `/kaza-sonrasi` | Kaza sonrası adımlar. Dijital tutanak bağlantısı kapalı, doğrulanınca eklenecek |
 | `/hakkimizda`, `/iletisim` | Yer tutucularla |
-| `/kvkk`, `/cerez-politikasi` | Yer tutucu (hukuki metin bekleniyor) |
-| `/yonetim/teklifler` | **Yalnızca prototip:** gelen talepler, "pazarlama izni olanlar" filtresi, CSV indirme |
+| `/kvkk`, `/gizlilik-politikasi`, `/cerez-politikasi`, `/ticari-ileti-onayi` | Yasal metin taslakları (`prototip/yasal.js`), hukukçu/AXA kontrolü bekliyor |
+| `/yonetim/giris` | **Yalnızca prototip:** yönetim girişi (e-posta + şifre). Hesaplar `prototip/hesaplar.json` dosyasında |
+| `/yonetim/teklifler` | **Yalnızca prototip, giriş gerekir:** gelen talepler, "pazarlama izni olanlar" filtresi, CSV indirme |
+| `/yonetim/hasar` | **Yalnızca prototip, giriş gerekir:** hasar bildirimleri ve fotoğrafları |
 | `/tekne_sigortasi.html` vb. | 301 yönlendirme örneği (eski adres → yeni adres) |
 
 ## Gezinme kuralları
@@ -51,13 +53,18 @@ prototip/
 ├── server.js       ← Node sunucusu (bağımlılık yok), yönlendirmeler, form API
 ├── content.js      ← site bilgileri, 10 ürün, SSS (metinler TASLAK)
 ├── pages.js        ← sayfa şablonları
-├── public/         ← css/site.css, js/site.js, favicon.svg
-└── veri/           ← teklifler.jsonl (yerel test kayıtları, depoya girmez)
+├── yasal.js        ← KVKK, gizlilik, çerez ve ticari ileti metinleri (TASLAK)
+├── hesaplar.json   ← yönetim girişi hesapları (düz metin şifre, depoya girmez)
+├── giris-test.js   ← giriş denetimi: node prototip/giris-test.js
+├── public/         ← css/site.css, js/site.js, vendor/ (görseller burada değil: ../assets/)
+└── veri/           ← teklifler.jsonl ve hasar/ (yerel test kayıtları, depoya girmez)
 ```
 
 - **Form:** Ad, telefon, ürün, not, zorunlu KVKK onayı ve isteğe bağlı pazarlama onayı. Doğrulama hem tarayıcıda hem sunucuda yapılıyor. JavaScript kapalıyken de çalışır. Spam'e karşı gizli tuzak alanı var.
 - **Erişilebilirlik:** `lang="tr"`, "içeriğe geç" bağlantısı, landmark'lar, her alanda `label`, hata mesajları alana bağlı (`aria-describedby`), en az 44px dokunma hedefleri, görünür odak çerçevesi.
-- **Gizlilik:** Harici font, harita ya da analitik yok. Çerez kullanılmıyor. Formda IP adresi kaydedilmiyor.
+- **Gizlilik:** Harici font ve analitik yok. Tek çerez, çerez tercihini tutan zorunlu `hs_cerez_tercihi` (180 gün). İlk ziyarette tam ekran çerez paneli açılır (karar #38). Google Haritalar yalnızca tıklayınca ya da işlevsel çerez izniyle yüklenir. Formda IP adresi kaydedilmiyor.
+- **Çerez panelini yeniden görmek için:** tarayıcıda site çerezlerini silin ya da alt bilgideki "Çerez ayarları"na tıklayın.
+- **Yönetim girişi (geçici, karar #44):** `hesaplar.json` okunabilir bir listedir (`ad`, `eposta`, `sifre`, `rol`); hesap eklemek ya da şifre değiştirmek için dosya düzenlenir, sunucuyu yeniden başlatmak gerekmez. Dosya yoksa giriş sayfası uyarı gösterir ve kimse giremez. Oturum 8 saat sürer; aynı e-posta için 5 hatalı denemeden sonra 15 dakika kilitlenir. Şifreler düz metin durduğu için bu dosyaya **yalnız prototipe özel şifre** yazılır. Sınırları ve sonraki adımlar: [docs/plans/03](../plans/03-siber-guvenlik.md#geçici-giriş-uygulandı-2026-12-01).
 - **Güvenlik başlıkları:** CSP, nosniff, frame engeli. CSV dışa aktarımında Excel formül enjeksiyonuna karşı koruma var.
 - **Renkler:** `#00008F` ana renk. `#FF1721` yalnızca sayfanın en üstündeki ince çizgide.
 

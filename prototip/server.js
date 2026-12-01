@@ -15,11 +15,12 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const pages = require('./pages');
-const { products, findProduct } = require('./content');
+const { products, findProduct, claimQuestions } = require('./content');
 
 const PORT = Number(process.env.PORT) || 3030;
 const HOST = process.env.HOST || '127.0.0.1';
 const PUBLIC_DIR = path.join(__dirname, 'public');
+const ASSETS_DIR = path.join(__dirname, '..', 'assets'); // görseller, sembol, font, belgeler: /assets/... adresinden sunulur
 const DATA_DIR = path.join(__dirname, 'veri');
 const LEADS_FILE = path.join(DATA_DIR, 'teklifler.jsonl');
 const MAX_BODY = 10 * 1024;
@@ -34,6 +35,8 @@ const MIME = {
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.gif': 'image/gif',
   '.heic': 'image/heic',
   '.webp': 'image/webp',
   '.avif': 'image/avif',
@@ -74,8 +77,10 @@ function redirect(res, status, location) {
 }
 
 function serveStatic(req, res, pathname) {
-  const filePath = path.normalize(path.join(PUBLIC_DIR, decodeURIComponent(pathname)));
-  if (!filePath.startsWith(PUBLIC_DIR + path.sep)) return false;
+  const isAsset = pathname.startsWith('/assets/');
+  const root = isAsset ? ASSETS_DIR : PUBLIC_DIR;
+  const filePath = path.normalize(path.join(root, decodeURIComponent(isAsset ? pathname.slice(7) : pathname)));
+  if (!filePath.startsWith(root + path.sep)) return false;
   let stat;
   try {
     stat = fs.statSync(filePath);
@@ -290,6 +295,28 @@ async function handleClaim(req, res) {
   if (!telefon) errors.telefon = 'Lütfen geçerli bir cep telefonu yazın (05XX XXX XX XX).';
   if (!kvkk) errors.kvkk = 'Devam etmek için KVKK Aydınlatma Metni’ni onaylamanız gerekiyor.';
 
+  // Kazaya özel sorular: seçmeli alanlarda yalnızca listedeki değerler kabul edilir.
+  const pick = (name) => {
+    const v = String(form.get(name) || '');
+    return claimQuestions[name].some(([k]) => k === v) ? v : '';
+  };
+  const tarihRaw = String(form.get('tarih') || '');
+  const tarihOk = /^\d{4}-\d{2}-\d{2}$/.test(tarihRaw) && !Number.isNaN(Date.parse(tarihRaw)) && Date.parse(tarihRaw) <= Date.now() + 864e5;
+  const saatRaw = String(form.get('saat') || '');
+  const kaza = {
+    tarih: tarihOk ? tarihRaw : '',
+    saat: /^([01]\d|2[0-3]):[0-5]\d$/.test(saatRaw) ? saatRaw : '',
+    yer: String(form.get('yer') || '').trim().replace(/\s+/g, ' ').slice(0, 120),
+    tur: pick('tur'),
+    yarali: pick('yarali'),
+    tutanak: pick('tutanak'),
+    police: pick('police'),
+    arac: pick('arac'),
+  };
+  if (!kaza.tarih) errors.tarih = 'Lütfen kaza tarihini seçin (bugün ya da önceki bir gün).';
+  if (!kaza.tur) errors.tur = 'Lütfen kazanın nasıl gerçekleştiğini seçin.';
+  if (!kaza.yarali) errors.yarali = 'Lütfen yaralı olup olmadığını belirtin.';
+
   const files = form.getAll('fotograf').filter((f) => f && typeof f === 'object' && typeof f.arrayBuffer === 'function' && f.size > 0);
   const photos = [];
   if (files.length === 0) errors.fotograf = 'En az bir fotoğraf ekleyin.';
@@ -320,7 +347,7 @@ async function handleClaim(req, res) {
     fs.writeFileSync(path.join(dir, name), p.buf);
     return name;
   });
-  const record = { id, tarih: new Date().toISOString(), ad, telefon, plaka, aciklama, kvkkOnay: true, fotograflar: names };
+  const record = { id, tarih: new Date().toISOString(), ad, telefon, plaka, aciklama, kaza, kvkkOnay: true, fotograflar: names };
   fs.writeFileSync(path.join(dir, 'bilgi.json'), JSON.stringify(record, null, 2), 'utf8');
   console.log(`[hasar] ${id} ${names.length} fotoğraf`);
 
@@ -346,6 +373,134 @@ function readClaims() {
   }
 }
 
+/* ---------- yönetim girişi (GEÇİCİ, karar #44) ----------
+ * Hesaplar prototip/hesaplar.json içinde DÜZ METİN durur: yalnızca prototip ve örnek şifreler için.
+ * Gerçek veriyle kullanmadan önce docs/plans/03-siber-guvenlik.md (P10–P15) uygulanır.
+ */
+
+const ACCOUNTS_FILE = process.env.HESAPLAR || path.join(__dirname, 'hesaplar.json');
+const SESSION_MS = 8 * 60 * 60 * 1000;
+const MAX_FAILS = 5;
+const LOCK_MS = 15 * 60 * 1000;
+const sessions = new Map(); // ponytail: bellekte; sunucu yeniden başlayınca herkes çıkar. Kalıcı depo: P13.
+const failures = new Map(); // e-posta -> { n, until }
+
+// Her girişte yeniden okunur: dosya değişince sunucuyu yeniden başlatmak gerekmez.
+function readAccounts() {
+  try {
+    const list = JSON.parse(fs.readFileSync(ACCOUNTS_FILE, 'utf8'));
+    return Array.isArray(list) ? list.filter((a) => a && a.eposta && a.sifre) : [];
+  } catch {
+    return [];
+  }
+}
+
+const digest = (s) => crypto.createHash('sha256').update(String(s)).digest();
+
+function checkLogin(eposta, sifre) {
+  const acc = readAccounts().find((a) => String(a.eposta).toLowerCase() === eposta);
+  // Hesap yoksa da karşılaştırma yapılır: yanıt süresi hesabın var olup olmadığını ele vermesin.
+  const ok = crypto.timingSafeEqual(digest(sifre), digest(acc ? acc.sifre : crypto.randomUUID()));
+  return acc && ok ? acc : null;
+}
+
+function sessionUser(req) {
+  const m = /(?:^|;\s*)hs_oturum=([a-f0-9]{64})/.exec(req.headers.cookie || '');
+  const s = m && sessions.get(m[1]);
+  if (!s) return null;
+  if (s.exp < Date.now()) {
+    sessions.delete(m[1]);
+    return null;
+  }
+  return { ...s, id: m[1] };
+}
+
+// CSRF: istek yalnızca kendi sayfalarımızdan gelebilir (P14).
+function sameOrigin(req) {
+  const site = req.headers['sec-fetch-site'];
+  if (site) return site === 'same-origin';
+  try {
+    return new URL(req.headers.origin).host === req.headers.host;
+  } catch {
+    return false;
+  }
+}
+
+const sessionCookie = (id, maxAge) => `hs_oturum=${id}; HttpOnly; SameSite=Strict; Path=/yonetim; Max-Age=${maxAge}`;
+const plain = (res, status, msg) => send(res, status, msg, 'text/plain; charset=utf-8');
+
+async function handleLogin(req, res) {
+  if (!sameOrigin(req)) return plain(res, 403, 'Geçersiz istek');
+  let input;
+  try {
+    input = parseForm(req, await readBody(req));
+  } catch (err) {
+    return plain(res, err.status || 400, 'Geçersiz istek');
+  }
+  const eposta = String(input.eposta || '').trim().toLowerCase().slice(0, 120);
+  const f = failures.get(eposta);
+  if (f && f.until > Date.now()) {
+    return send(res, 429, pages.adminLogin({ error: 'Çok fazla hatalı deneme. 15 dakika sonra tekrar deneyin.', eposta }));
+  }
+  const acc = checkLogin(eposta, input.sifre || '');
+  if (!acc) {
+    if (failures.size > 1000) failures.clear(); // ponytail: kaba bellek sınırı
+    const n = (f ? f.n : 0) + 1;
+    failures.set(eposta, { n, until: n >= MAX_FAILS ? Date.now() + LOCK_MS : 0 });
+    console.log('[giris] başarısız deneme');
+    return send(res, 401, pages.adminLogin({ error: 'E-posta veya şifre hatalı.', eposta }));
+  }
+  failures.delete(eposta);
+  const id = crypto.randomBytes(32).toString('hex');
+  sessions.set(id, { eposta: acc.eposta, ad: acc.ad || acc.eposta, exp: Date.now() + SESSION_MS });
+  console.log(`[giris] ${acc.eposta}`);
+  res.writeHead(303, { Location: '/yonetim/teklifler', 'Set-Cookie': sessionCookie(id, SESSION_MS / 1000), ...SECURITY_HEADERS });
+  res.end();
+}
+
+async function handleAdmin(req, res, url, pathname) {
+  const user = sessionUser(req);
+
+  if (pathname === '/yonetim/giris') {
+    if (req.method === 'POST') return handleLogin(req, res);
+    if (user) return redirect(res, 303, '/yonetim/teklifler');
+    const error = readAccounts().length ? '' : 'Hesap dosyası bulunamadı ya da boş: prototip/hesaplar.json';
+    return send(res, 200, pages.adminLogin({ error }));
+  }
+  if (pathname === '/yonetim/cikis' && req.method === 'POST') {
+    if (!sameOrigin(req)) return plain(res, 403, 'Geçersiz istek');
+    if (user) sessions.delete(user.id);
+    res.writeHead(303, { Location: '/yonetim/giris', 'Set-Cookie': sessionCookie('', 0), ...SECURITY_HEADERS });
+    return res.end();
+  }
+
+  // Buradan sonrası yalnızca giriş yapmış kullanıcı içindir.
+  if (!user) return redirect(res, 303, '/yonetim/giris');
+  if (req.method !== 'GET' && req.method !== 'HEAD') return plain(res, 405, 'İzin verilmeyen yöntem');
+  if (pathname === '/yonetim') return redirect(res, 303, '/yonetim/teklifler');
+
+  if (pathname === '/yonetim/hasar') return send(res, 200, pages.claimsAdmin(readClaims(), { user: user.ad }));
+  const claimFile = pathname.match(/^\/yonetim\/hasar\/(H-\d{8}-[0-9A-F]{6})\/(foto-\d{2}\.(?:jpg|png|webp|heic))$/);
+  if (claimFile) {
+    const fp = path.join(CLAIMS_DIR, claimFile[1], claimFile[2]);
+    if (fs.existsSync(fp)) {
+      res.writeHead(200, { 'Content-Type': MIME['.' + claimFile[2].split('.').pop()] || 'application/octet-stream', 'Cache-Control': 'no-store', ...SECURITY_HEADERS });
+      return fs.createReadStream(fp).pipe(res);
+    }
+  }
+
+  if (pathname === '/yonetim/teklifler' || pathname === '/yonetim/teklifler.csv') {
+    const onlyConsent = url.searchParams.get('onayli') === '1';
+    const leads = readLeads().filter((l) => !onlyConsent || l.pazarlamaOnay);
+    if (pathname.endsWith('.csv')) {
+      return send(res, 200, toCsv(leads), 'text/csv; charset=utf-8', { 'Content-Disposition': 'attachment; filename="teklifler.csv"' });
+    }
+    return send(res, 200, pages.leadsAdmin(leads, { onlyConsent, user: user.ad }));
+  }
+
+  return send(res, 404, pages.notFound());
+}
+
 /* ---------- yönlendirici ---------- */
 
 const ROUTES = {
@@ -355,6 +510,8 @@ const ROUTES = {
   '/iletisim': () => pages.contact(),
   '/kvkk': () => pages.legal('kvkk'),
   '/cerez-politikasi': () => pages.legal('cerez'),
+  '/gizlilik-politikasi': () => pages.legal('gizlilik'),
+  '/ticari-ileti-onayi': () => pages.legal('ticari'),
   '/tesekkurler': (url) => pages.thanks({ hasar: url.searchParams.get('hasar') }),
 };
 
@@ -366,6 +523,7 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === 'POST' && pathname === '/api/teklif') return handleLead(req, res);
     if (req.method === 'POST' && pathname === '/api/hasar') return handleClaim(req, res);
+    if (pathname === '/yonetim' || pathname.startsWith('/yonetim/')) return await handleAdmin(req, res, url, pathname);
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'İzin verilmeyen yöntem', 'text/plain; charset=utf-8', { Allow: 'GET, HEAD, POST' });
 
     if (REDIRECTS[pathname]) return redirect(res, 301, REDIRECTS[pathname]);
@@ -378,26 +536,6 @@ const server = http.createServer(async (req, res) => {
     if (productMatch) {
       const p = findProduct(productMatch[1]);
       if (p) return send(res, 200, pages.product(p, { tab: productMatch[2] ? 'detaylar' : 'teklif' }));
-    }
-
-    // Yerel hasar bildirimi görüntüleyici (yalnızca prototip)
-    if (pathname === '/yonetim/hasar') return send(res, 200, pages.claimsAdmin(readClaims()));
-    const claimFile = pathname.match(/^\/yonetim\/hasar\/(H-\d{8}-[0-9A-F]{6})\/(foto-\d{2}\.(?:jpg|png|webp|heic))$/);
-    if (claimFile) {
-      const fp = path.join(CLAIMS_DIR, claimFile[1], claimFile[2]);
-      if (fs.existsSync(fp)) {
-        res.writeHead(200, { 'Content-Type': MIME['.' + claimFile[2].split('.').pop()] || 'application/octet-stream', 'Cache-Control': 'no-store', ...SECURITY_HEADERS });
-        return fs.createReadStream(fp).pipe(res);
-      }
-    }
-
-    if (pathname === '/yonetim/teklifler' || pathname === '/yonetim/teklifler.csv') {
-      const onlyConsent = url.searchParams.get('onayli') === '1';
-      const leads = readLeads().filter((l) => !onlyConsent || l.pazarlamaOnay);
-      if (pathname.endsWith('.csv')) {
-        return send(res, 200, toCsv(leads), 'text/csv; charset=utf-8', { 'Content-Disposition': 'attachment; filename="teklifler.csv"' });
-      }
-      return send(res, 200, pages.leadsAdmin(leads, { onlyConsent }));
     }
 
     if (serveStatic(req, res, pathname)) return;

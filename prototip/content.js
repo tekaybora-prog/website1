@@ -25,7 +25,11 @@ const site = {
   // Online teklif formu, WhatsApp ve hasar bildirimi her an alınır (karar #34)
   always: '7/24',
   agencyTitle: 'Hande Sigorta Aracılık Hizmetleri Ltd. Şti.', // eski siteden; ticaret sicilinden doğrulanmalı
-  licenseNo: '[LEVHA KAYIT NO]',
+  // Alt bilgideki yasal bilgiler. Nasıl doldurulacağı: docs/ozel/2026-12-01_levha-kayit-ve-axa-ibaresi.md
+  // Köşeli parantezli değer kaldığı sürece sitede "bekleniyor" etiketi görünür.
+  axaStatement: 'AXA Sigorta A.Ş. yetkili acentesi', // taslak; AXA'nın onayladığı ibare ile değiştirilecek
+  axaStatementApproved: false, // AXA yazılı onay verince true yapılır
+  licenseNo: '[LEVHA KAYIT NO]', // TOBB Sigorta Acenteleri Levhası kayıt numarası
 };
 
 function whatsappLink(text = site.whatsappText) {
@@ -431,7 +435,8 @@ const details = {
 
 /*
  * Stok fotoğraflar (Unsplash lisansı, bkz. docs/proje/13-gorseller.md).
- * Her biri iki boyutta: /img/<ad>.webp (büyük) ve /img/<ad>-800.webp (küçük). w/h = büyük dosyanın ölçüsü.
+ * Dosyalar assets/img/ içinde: <ad>.webp (büyük) ve <ad>-<genişlik>.webp (diğer boyutlar). w/h = büyük dosyanın ölçüsü.
+ * Fotoğrafı değiştirirken en-boy oranı değişirse w/h burada güncellenir.
  * pos: kırpma odağı (CSS sınıfı), dikey fotoğraflarda önemli.
  */
 const photos = {
@@ -469,6 +474,57 @@ products.forEach((p) => {
   p.photo = productPhoto[p.slug];
 });
 
+/*
+ * Hasar bildirimi formundaki kazaya özel sorular. [değer, ekranda görünen metin].
+ * Sunucu yalnızca bu listedeki değerleri kabul eder.
+ */
+const claimQuestions = {
+  tur: [
+    ['karsi-arac', 'Başka bir araçla çarpıştım'],
+    ['tek-tarafli', 'Tek taraflı kaza (direk, bariyer, duvar vb.)'],
+    ['park', 'Aracım park hâlindeyken hasar gördü'],
+    ['zincirleme', 'Zincirleme kaza (3 veya daha fazla araç)'],
+    ['diger', 'Diğer (cam kırılması, hırsızlık, sel, dolu vb.)'],
+  ],
+  yarali: [
+    ['hayir', 'Hayır, yalnızca maddi hasar var'],
+    ['evet', 'Evet, yaralı var'],
+  ],
+  tutanak: [
+    ['anlasmali', 'Kâğıt anlaşmalı tutanak dolduruldu'],
+    ['dijital', 'e-Devlet’ten dijital tutanak dolduruldu'],
+    ['polis', 'Polis / jandarma tutanak tuttu'],
+    ['yok', 'Henüz tutanak yok'],
+  ],
+  police: [
+    ['kasko', 'Kasko'],
+    ['trafik', 'Trafik sigortası'],
+    ['bilmiyorum', 'Bilmiyorum, siz yönlendirin'],
+  ],
+  arac: [
+    ['yuruyor', 'Yürür durumda'],
+    ['yurumuyor', 'Yürümüyor, çekici gerekebilir'],
+  ],
+};
+
+/*
+ * Çerez kategorileri (çerez paneli ve Çerez Politikası aynı listeyi kullanır).
+ * required: rıza gerekmez, kapatılamaz. inUse: false ise şu an sitede bu türde çerez yok.
+ */
+const cookieCategories = [
+  { id: 'zorunlu', name: 'Zorunlu çerezler', required: true, inUse: true, text: 'Sitenin güvenli çalışması ve çerez tercihinizin hatırlanması için gereklidir. Kapatılamaz.' },
+  { id: 'islevsel', name: 'İşlevsel çerezler', inUse: true, text: 'Google Haritalar gibi üçüncü taraf içeriklerin sayfada kendiliğinden açılmasını sağlar. Kapalıysa harita yalnızca siz “Haritayı göster” dediğinizde açılır.' },
+  { id: 'analitik', name: 'Analitik çerezler', inUse: false, text: 'Ziyaretçi sayısı gibi istatistikleri ölçer. Şu anda sitemizde kullanılmıyor.' },
+  { id: 'pazarlama', name: 'Pazarlama çerezleri', inUse: false, text: 'Reklam ve kampanya ölçümü için kullanılır. Şu anda sitemizde kullanılmıyor.' },
+];
+
+/* Çerez Politikası'ndaki çerez tablosu: [ad, sağlayıcı, kategori, amaç, süre] */
+const cookieTable = [
+  ['hs_cerez_tercihi', 'Hande Sigorta (birinci taraf)', 'Zorunlu', 'Çerez tercihlerinizi hatırlar, paneli her sayfada tekrar göstermemek için', '180 gün'],
+  // Google'ın yerleştirdiği çerezlerin adları ve süreleri değişebilir; yayından önce tarayıcıda kontrol edilecek.
+  ['Google çerezleri (ör. NID)', 'Google (üçüncü taraf)', 'İşlevsel', 'Google Haritalar açıldığında Google tarafından yerleştirilebilir. Harita açılmazsa yerleştirilmez', 'Google’ın belirlediği süre'],
+];
+
 function findProduct(slug) {
   return products.find((p) => p.slug === slug) || null;
 }
@@ -476,4 +532,4 @@ function findProduct(slug) {
 const healthProducts = products.filter((p) => p.group === 'saglik');
 const otherProducts = products.filter((p) => p.group !== 'saglik');
 
-module.exports = { site, groups, products, healthProducts, otherProducts, healthCompare, faqs, photos, whatsappLink, findProduct };
+module.exports = { site, groups, products, healthProducts, otherProducts, healthCompare, faqs, photos, claimQuestions, cookieCategories, cookieTable, whatsappLink, findProduct };

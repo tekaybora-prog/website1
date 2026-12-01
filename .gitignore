@@ -1,0 +1,59 @@
+# Hande Sigorta: depoya GİRMEYECEK dosyalar
+# Neyin buraya ekleneceğine karar vermek için: docs/proje/14-gitignore-kilavuzu.md
+
+# --- 1. Kişisel veri (müşteri kayıtları, hasar fotoğrafları) ---
+prototip/veri/
+*.jsonl
+*.csv
+
+# --- 2. Gizli bilgiler (şifre, anahtar, oturum) ---
+.env
+.env.*
+*.key
+*.pem
+*.p12
+*secret*
+*sifre*
+*parola*
+
+# --- 3. Özel belgeler (site sahibine/işletmeye özel, depoda yeri yok) ---
+docs/ozel/*
+!docs/ozel/README.md
+
+# Ekran görüntüleri şifre, oturum bağlantısı ya da kişisel veri gösterebilir
+docs/gelen/ekran-goruntuleri/*
+!docs/gelen/ekran-goruntuleri/.gitkeep
+
+# --- 4. Yedek ve döküm dosyaları (site/veritabanı yedekleri kişisel veri içerir) ---
+*.sql
+*.sql.gz
+*.wpress
+*.zip
+*.tar
+*.tar.gz
+*.7z
+*.rar
+*.bak
+*.old
+*~
+
+# --- 5. Üretilen / geçici dosyalar ---
+*.log
+.prototip.log
+node_modules/
+tmp/
+.cache/
+graphify-out/
+
+# --- 6. İşletim sistemi ve editör dosyaları ---
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*.swo
+.vscode/
+.idea/
+.claude/settings.local.json
+
+# Yönetim girişi hesapları (düz metin şifre içerir; yalnızca prototip, karar #44)
+prototip/hesaplar.json

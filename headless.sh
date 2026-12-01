@@ -11,7 +11,8 @@
 # Varsayılan olarak yalnızca sunucunun kendisinden erişilir (127.0.0.1).
 # Kendi bilgisayarınızdan açmak için SSH tüneli kullanın:
 #   ssh -L 3030:localhost:3030 kullanici@sunucu   ->  http://localhost:3030
-# /yonetim sayfaları parola korumasızdır; HOST=0.0.0.0 yalnızca güvenilir ağda kullanılır.
+# /yonetim sayfaları e-posta + şifre ister (prototip/hesaplar.json), ama bağlantı düz HTTP'dir:
+# HOST=0.0.0.0 yalnızca güvenilir ağda kullanılır.
 set -u
 
 PORT="${PORT:-3030}"
@@ -34,12 +35,21 @@ start() {
     echo "[HATA] Node.js $major çok eski, en az 18 gerekir." >&2
     exit 1
   fi
+  if [ "$(id -u)" -eq 0 ]; then
+    echo "[HATA] sudo/root ile çalıştırmayın; dosyalar root'a geçer. Normal kullanıcıyla çalıştırın." >&2
+    exit 1
+  fi
   if port_listening; then
     echo "Zaten çalışıyor: http://$HOST:$PORT"
     exit 0
   fi
+  if ! { : >>"$LOG"; } 2>/dev/null; then
+    echo "[HATA] $LOG dosyasına yazılamıyor (dosya başka kullanıcıya ait)." >&2
+    echo "Düzeltmek için: sudo chown -R $(id -un): $DIR" >&2
+    exit 1
+  fi
   if [ "$HOST" != "127.0.0.1" ] && [ "$HOST" != "localhost" ]; then
-    echo "[UYARI] HOST=$HOST: site ve parolasız /yonetim sayfaları ağa açılıyor."
+    echo "[UYARI] HOST=$HOST: site ve /yonetim girişi ağa açılıyor (düz HTTP, şifre ağda okunabilir)."
   fi
 
   cd "$DIR/prototip" || exit 1

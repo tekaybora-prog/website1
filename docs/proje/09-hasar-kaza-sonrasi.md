@@ -44,7 +44,7 @@
 - **Masaüstünde** (dokunmatik olmayan ekran) kamera düğmesi gizlenir, yalnızca "Fotoğraf seç" düğmesi görünür.
 - **Tarayıcıda küçültme:** En uzun kenar 1600 px'e indirilir ve JPEG'e çevrilir. 12 MP bir telefon fotoğrafı 5–10 MB'tan birkaç yüz KB'a düşer, mobil veride hızlı yüklenir. Fotoğrafın yönü (EXIF) otomatik uygulanır. Küçültülemeyen biçimler (örn. bazı tarayıcılarda HEIC) 8 MB'a kadar olduğu gibi gönderilir.
 - **Gönderim:** Önizleme, silme, ilerleme çubuğu (%) ve dosya numarası (`H-YYYYAAGG-XXXXXX`) var. JavaScript kapalıyken de normal form gönderimiyle çalışır.
-- **Form alanları:** fotoğraflar (zorunlu), ad, telefon, plaka (isteğe bağlı), açıklama (isteğe bağlı), KVKK onayı.
+- **Form alanları (2026-12-01, karar #36):** fotoğraflar (zorunlu); kaza bilgileri: tarih (zorunlu, ileri tarih olamaz), saat, yer, kaza türü (zorunlu: karşı araç / tek taraflı / park hâlinde / zincirleme / diğer), yaralı var mı (zorunlu, "evet" için 112 uyarısı), tutanak durumu, hangi sigorta (kasko / trafik / bilmiyorum), aracın durumu (yürür / çekici); "Kaza nasıl oldu?" ve plaka (isteğe bağlı); ad, telefon, KVKK onayı. Seçmeli alanlarda sunucu yalnızca listedeki değerleri kabul eder (`content.js` → `claimQuestions`).
 - **Sunucu güvenliği:**
   - Dosya türü uzantıya değil **içeriğine** bakılarak kontrol edilir: JPG, PNG, WEBP, HEIC.
   - Dosya adlarını sunucu verir.
@@ -71,8 +71,8 @@ Prototipte fotoğraflar diske yazılıyor. WordPress'te Contact Form 7 yüklenen
 **Karar:** Siteden çıkmadan, tutanak sorularını içeren bir formla bilgiler girilecek. Bilgiler **telefonda** (sunucuya gitmeden) resmî SBM tutanağının üzerine yazılacak ve PDF olarak indirilecek.
 
 **Bitenler:**
-- Resmî PDF: `prototip/public/belgeler/kaza-tespit-tutanagi.pdf` (SBM, 24.09.2025, sha256 87734BAE…). Doldurulabilir alanı yok, zararlı öğe yok.
-- İndirilen ve onaylanan kütüphaneler: `public/vendor/pdf-lib.min.js` (1.17.1, MIT), `public/vendor/fontkit.umd.min.js` (1.1.1, MIT), `public/fonts/NotoSans-Regular.ttf` (OFL).
+- Resmî PDF: `assets/belgeler/kaza-tespit-tutanagi.pdf` (SBM, 24.09.2025, sha256 87734BAE…). Doldurulabilir alanı yok, zararlı öğe yok.
+- İndirilen ve onaylanan kütüphaneler: `public/vendor/pdf-lib.min.js` (1.17.1, MIT), `public/vendor/fontkit.umd.min.js` (1.1.1, MIT), `assets/fonts/NotoSans-Regular.ttf` (OFL).
 - Doldurma modülü: `public/js/tutanak-pdf.js`. Bütün alanların koordinatları resmî PDF'ten ölçüldü. Kapsadığı alanlar:
   - genel bilgiler ve 2 tanık
   - A/B sürücü, araç ve poliçe bilgileri

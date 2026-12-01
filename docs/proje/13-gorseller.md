@@ -4,8 +4,8 @@
 
 ## Kural
 
-- Fotoğraflar **kendi sunucumuzda** (`prototip/public/img/`) durur. Dış CDN'den yüklenmez, böylece ziyaretçi verisi dışarı gitmez.
-- Her fotoğrafın iki boyutu var: `<ad>.webp` (1400–1600 px) ve `<ad>-800.webp`. Sayfa `srcset` ile ekrana uygun olanı yükler. Telefonda 800 px'lik dosya yüklenir (doğrulandı).
+- Fotoğraflar **kendi sunucumuzda** (`assets/img/`) durur. Dış CDN'den yüklenmez, böylece ziyaretçi verisi dışarı gitmez.
+- Her fotoğrafın iki boyutu var: `<ad>.webp` (1400–1600 px) ve `<ad>-800.webp`. Başka boyutlar `<ad>-<genişlik>.webp` adıyla eklenebilir, `srcset` kendiliğinden oluşur ([assets/README.md](../../assets/README.md)). Sayfa `srcset` ile ekrana uygun olanı yükler. Telefonda 800 px'lik dosya yüklenir (doğrulandı).
 - `width` ve `height` her zaman verilir, böylece sayfa yüklenirken içerik kaymaz. Ekranın ilk görünen kısmının altındaki fotoğraflar `loading="lazy"` ile geç yüklenir.
 - Süs amaçlı fotoğraflarda (kart görselleri, ana sayfa arka planı) `alt=""`, anlam taşıyanlarda Türkçe alt metin kullanılır. Hepsi `prototip/content.js` → `photos` içinde.
 - Lisans: **Unsplash Lisansı**. Ticari kullanım ücretsiz, kaynak göstermek zorunlu değil. Unsplash+ (ücretli) içerik kullanılmadı. Fotoğraflar başka bir stok sitesi kurmak için toplu yeniden dağıtılamaz.

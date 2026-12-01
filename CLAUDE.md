@@ -50,8 +50,9 @@ Konu dosyaları `docs/proje/01…10` altında. Dosya alışverişi için kuralla
 - `prototip/` klasöründe bağımlılığı olmayan bir Node.js sunucusu var. Başlatmak için `baslat.bat` (Linux/macOS: `baslat.sh`), durdurmak için `durdur.bat` (Linux/macOS: `durdur.sh`) kullanılır. Adres http://localhost:3030 (yalnızca 127.0.0.1). Ayrıntı: [docs/proje/12-prototip.md](docs/proje/12-prototip.md).
 - İçerik `prototip/content.js`, şablonlar `prototip/pages.js` dosyasında. `server.js` ya da `pages.js` değişirse sunucu yeniden başlatılır. CSS ve JS değişikliklerinde sayfayı yenilemek yeterli.
 - npm paketi eklenmez. Harici font, CDN ya da analitik yüklenmez. Tek istisna Google Haritalar: yalnızca ziyaretçi "Haritayı göster" düğmesine basınca yüklenir (`mapWidget()`), sayfa açılışında Google'a istek gitmez.
-- Fotoğraflar `prototip/public/img/` klasöründen sunulur. Yalnızca lisansı uygun stok fotoğraflar (Unsplash, Unsplash+ hariç) ya da site sahibinin kendi fotoğrafları kullanılır. Yeni fotoğraf indirmeden önce dosya adı, kaynak ve boyut bildirilip onay alınır. Kurallar ve kaynak listesi: [docs/proje/13-gorseller.md](docs/proje/13-gorseller.md). Fotoğraflar `photo()` yardımcısıyla eklenir (srcset, width/height, lazy).
+- Görseller, sembol, favicon, font ve PDF'ler kökteki `assets/` klasöründedir ve `/assets/...` adresinden sunulur (adlandırma: [assets/README.md](assets/README.md)). Fotoğraflar `assets/img/` içindedir. Yalnızca lisansı uygun stok fotoğraflar (Unsplash, Unsplash+ hariç) ya da site sahibinin kendi fotoğrafları kullanılır. Yeni fotoğraf indirmeden önce dosya adı, kaynak ve boyut bildirilip onay alınır. Kurallar ve kaynak listesi: [docs/proje/13-gorseller.md](docs/proje/13-gorseller.md). Fotoğraflar `photo()` yardımcısıyla eklenir (srcset, width/height, lazy).
 - **Fotoğraflarda yerli görünüm önceliklidir:** Türkiye'de çekilmiş mekânlar (İstanbul, Ege vb.) ve yerli görünümlü kişiler seçilir, özellikle İletişim gibi insan odaklı sayfalarda. Kişilerin uyruğu doğrulanamadığı için bu konuda iddiada bulunulmaz.
+- `/yonetim` sayfaları geçici bir e-posta + şifre girişiyle korunur (karar #44). Hesaplar `prototip/hesaplar.json` içinde düz metin durur ve depoya girmez. Bu dosyaya yalnız prototipe özel örnek şifreler yazılır; yukarıdaki "şifre hiçbir dosyaya yazılmaz" kuralı gerçek hesaplar (cPanel, WordPress, e-posta) için aynen geçerlidir. Şifreler sohbette yazılmaz. Sınırları: [docs/plans/03-siber-guvenlik.md](docs/plans/03-siber-guvenlik.md). Denetim: `node prototip/giris-test.js`.
 - `prototip/veri/` test kayıtları içindir (teklifler ve hasar fotoğrafları), depoya girmez. Test bittiğinde temizlenir.
 - Telefonda test: `telefonda-test.bat` (Linux/macOS: `telefonda-test.sh`) prototipi aynı Wi-Fi ağına açar (HOST=0.0.0.0). Yalnızca güvenilir ağda kullanılır, iş bitince `durdur.bat` / `durdur.sh` çalıştırılır.
 - Telefon özelliklerinde tarayıcı sınırlarına uyulur ve kullanıcıya açıkça söylenir. Örneğin bir web sitesi aramayı kendiliğinden başlatamaz, `tel:` bağlantısı her zaman bir onay ister.
@@ -60,7 +61,9 @@ Konu dosyaları `docs/proje/01…10` altında. Dosya alışverişi için kuralla
 ## Çalışma biçimi
 
 - Her yeni kararı `docs/proje/kararlar.md` dosyasına ekle. Biten ya da yeni çıkan işleri `docs/proje/acik-isler.md` dosyasında güncelle.
-- Kullanıcıdan gelen dosyalar `docs/gelen/` klasöründe, Claude'un ürettikleri `docs/giden/` klasöründe tutulur. Ayrıntı: [docs/README.md](docs/README.md).
+- Kullanıcıdan gelen dosyalar `docs/gelen/` klasöründe, Claude'un ürettikleri `docs/giden/` klasöründe tutulur. İşletmeye özel belgeler (levha no rehberi, AXA yazışmaları) `docs/ozel/` içinde durur ve depoya girmez. Ayrıntı: [docs/README.md](docs/README.md).
+- Yeni bir dosya türü oluşunca depoya girip girmeyeceği [docs/proje/14-gitignore-kilavuzu.md](docs/proje/14-gitignore-kilavuzu.md) ile kontrol edilir.
+- `NOTLAR.md` işlenmeden önce `NOTLAR/YYYY-AA-GG_NOTLAR.md` olarak kopyalanır; yapılan maddeler güncel dosyadan çıkarılır.
 - Kullanıcıya bir seferde **tek, net bir sonraki adım** sorulur.
 - Claude'da (claude.ai) üretilmiş çalışmalar:
   - Ana sayfa taslağı: https://claude.ai/artifact/JjxJad7bj5uoKDDordQTA2

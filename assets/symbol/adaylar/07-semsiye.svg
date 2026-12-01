@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="Şemsiye (iki renkli kubbe)"><title>Şemsiye (iki renkli kubbe)</title>
+<clipPath id="k7"><rect x="60" width="60" height="120"/></clipPath>
+<path fill="#00008F" d="M12 62A48 48 0 0 1 108 62 12 12 0 0 0 84 62 12 12 0 0 0 60 62 12 12 0 0 0 36 62 12 12 0 0 0 12 62Z"/>
+<path fill="#3B5BDB" clip-path="url(#k7)" d="M12 62A48 48 0 0 1 108 62 12 12 0 0 0 84 62 12 12 0 0 0 60 62 12 12 0 0 0 36 62 12 12 0 0 0 12 62Z"/>
+<path d="M60 62V96a9 9 0 0 1-18 0" stroke="#00008F" stroke-width="8" stroke-linecap="round" fill="none"/></svg>

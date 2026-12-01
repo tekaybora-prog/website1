@@ -111,24 +111,124 @@
     });
   });
 
-  /* ---------- Google Haritalar: yalnızca tıklayınca yükle ---------- */
+  /* ---------- çerez tercihleri ---------- */
+  // Tercih birinci taraf, zorunlu bir çerezde tutulur: hs_cerez_tercihi=v1.islevsel-0.analitik-0.pazarlama-0
+  const COOKIE = 'hs_cerez_tercihi';
+  const OPTIONAL = ['islevsel', 'analitik', 'pazarlama'];
+
+  function readConsent() {
+    const m = document.cookie.match(new RegExp('(?:^|; )' + COOKIE + '=([^;]*)'));
+    if (!m || !m[1].startsWith('v1.')) return null;
+    const c = {};
+    OPTIONAL.forEach((k) => (c[k] = m[1].includes(`.${k}-1`)));
+    return c;
+  }
+
+  function writeConsent(c) {
+    const value = 'v1.' + OPTIONAL.map((k) => `${k}-${c[k] ? 1 : 0}`).join('.');
+    const secure = location.protocol === 'https:' ? '; Secure' : '';
+    document.cookie = `${COOKIE}=${value}; Max-Age=${180 * 24 * 3600}; Path=/; SameSite=Lax${secure}`;
+  }
+
+  const panel = document.querySelector('[data-cookie-panel]');
+  if (panel) {
+    const dialog = panel.querySelector('[role="dialog"]');
+    const options = panel.querySelector('[data-cookie-options]');
+    const customize = panel.querySelector('[data-cookie="customize"]');
+    const save = panel.querySelector('[data-cookie="save"]');
+    const docked = panel.classList.contains('cookie-docked');
+    let opener = null;
+
+    function setInert(on) {
+      if (docked) return;
+      Array.from(document.body.children).forEach((el) => {
+        if (el !== panel) el.inert = on;
+      });
+      document.documentElement.classList.toggle('cookie-lock', on);
+    }
+
+    function showOptions(show) {
+      options.hidden = !show;
+      save.hidden = !show;
+      customize.hidden = show;
+      customize.setAttribute('aria-expanded', String(show));
+    }
+
+    function open({ expanded = false } = {}) {
+      const current = readConsent() || {};
+      OPTIONAL.forEach((k) => (panel.querySelector(`input[name="${k}"]`).checked = !!current[k]));
+      showOptions(expanded);
+      panel.hidden = false;
+      setInert(true);
+      dialog.focus();
+    }
+
+    function close(consent) {
+      writeConsent(consent);
+      panel.hidden = true;
+      setInert(false);
+      applyConsent(consent);
+      if (opener) opener.focus();
+      opener = null;
+    }
+
+    panel.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-cookie]');
+      if (!btn) return;
+      const action = btn.dataset.cookie;
+      if (action === 'customize') {
+        showOptions(true);
+        panel.querySelector('input[name="islevsel"]').focus();
+        return;
+      }
+      const consent = {};
+      OPTIONAL.forEach((k) => {
+        consent[k] = action === 'accept' ? true : action === 'reject' ? false : panel.querySelector(`input[name="${k}"]`).checked;
+      });
+      close(consent);
+    });
+
+    // Tercih daha önce verilmişse (yalnızca "Çerez ayarları" ile açıldığında) Esc paneli kapatır.
+    panel.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && readConsent()) close(readConsent());
+    });
+
+    document.querySelectorAll('[data-cookie-open]').forEach((btn) =>
+      btn.addEventListener('click', () => {
+        opener = btn;
+        open({ expanded: true });
+      })
+    );
+
+    const saved = readConsent();
+    if (saved) applyConsent(saved);
+    else open();
+  }
+
+  /* ---------- Google Haritalar: tıklayınca ya da işlevsel çerez izniyle yükle ---------- */
+  function applyConsent(c) {
+    if (c.islevsel) document.querySelectorAll('[data-map]').forEach((map) => loadMap(map, false));
+  }
+
+  function loadMap(map, focus) {
+    const consent = map.querySelector('[data-map-consent]');
+    if (!consent) return; // zaten yüklü
+    const frame = document.createElement('iframe');
+    frame.src = map.dataset.src;
+    frame.title = 'Hande Sigorta ofisinin konumu (Google Haritalar)';
+    frame.loading = 'lazy';
+    frame.referrerPolicy = 'no-referrer-when-downgrade';
+    frame.allowFullscreen = true;
+    frame.className = 'map-frame';
+    // Harita, yerini aldığı önizleme kutusuyla aynı yükseklikte açılsın (alan küçülmesin)
+    frame.style.height = consent.offsetHeight + 'px';
+    consent.replaceWith(frame);
+    if (focus) frame.focus();
+  }
+
   document.querySelectorAll('[data-map]').forEach((map) => {
     const btn = map.querySelector('[data-map-load]');
-    if (!btn) return;
-    btn.addEventListener('click', () => {
-      const frame = document.createElement('iframe');
-      frame.src = map.dataset.src;
-      frame.title = 'Hande Sigorta ofisinin konumu (Google Haritalar)';
-      frame.loading = 'lazy';
-      frame.referrerPolicy = 'no-referrer-when-downgrade';
-      frame.allowFullscreen = true;
-      frame.className = 'map-frame';
-      // Harita, yerini aldığı önizleme kutusuyla aynı yükseklikte açılsın (alan küçülmesin)
-      const consent = map.querySelector('[data-map-consent]');
-      frame.style.height = consent.offsetHeight + 'px';
-      consent.replaceWith(frame);
-      frame.focus();
-    });
+    if (btn) btn.addEventListener('click', () => loadMap(map, true));
   });
 
   /* ---------- hasar bildirimi: fotoğraf çek / seç, küçült, yükle ---------- */
@@ -240,9 +340,15 @@
       });
     });
 
+    // Radyo grubunda (RadioNodeList) hata işareti fieldset'e konur
+    const field = (name) => {
+      const el = form.elements[name];
+      return el && !el.tagName ? document.getElementById(`hasar-${name}`) : el;
+    };
+
     function setErr(name, msg) {
       const el = document.getElementById(`hasar-${name}-hata`);
-      const input = form.elements[name];
+      const input = field(name);
       if (el) {
         el.textContent = msg || '';
         el.hidden = !msg;
@@ -252,25 +358,30 @@
 
     form.addEventListener('submit', (e) => {
       e.preventDefault();
-      ['ad', 'telefon', 'kvkk', 'fotograf'].forEach((n) => setErr(n, ''));
+      ['fotograf', 'tarih', 'tur', 'yarali', 'ad', 'telefon', 'kvkk'].forEach((n) => setErr(n, ''));
       const errors = {};
       const ad = form.elements.ad.value.trim();
       const tel = form.elements.telefon.value.replace(/\D/g, '').replace(/^90(?=5\d{9}$)/, '').replace(/^0(?=5\d{9}$)/, '');
       if (!photos.length) errors.fotograf = 'En az bir fotoğraf ekleyin.';
+      if (!form.elements.tarih.value) errors.tarih = 'Lütfen kaza tarihini seçin.';
+      if (!form.elements.tur.value) errors.tur = 'Lütfen kazanın nasıl gerçekleştiğini seçin.';
+      if (!form.elements.yarali.value) errors.yarali = 'Lütfen yaralı olup olmadığını belirtin.';
       if (ad.length < 3) errors.ad = 'Lütfen adınızı ve soyadınızı yazın.';
       if (!/^5\d{9}$/.test(tel)) errors.telefon = 'Lütfen geçerli bir cep telefonu yazın (05XX XXX XX XX).';
       if (!form.elements.kvkk.checked) errors.kvkk = 'Devam etmek için KVKK Aydınlatma Metni’ni onaylamanız gerekiyor.';
       if (Object.keys(errors).length) {
         Object.entries(errors).forEach(([k, v]) => setErr(k, v));
         status.textContent = 'Lütfen işaretli alanları kontrol edin.';
-        const first = errors.fotograf ? form.querySelector('.photo-btn:not([hidden])') : form.elements[Object.keys(errors)[0]];
+        const key = Object.keys(errors)[0];
+        const el = form.elements[key];
+        const first = errors.fotograf ? form.querySelector('.photo-btn:not([hidden])') : el && !el.tagName ? el[0] : el;
         if (first) first.focus();
         return;
       }
 
-      const fd = new FormData();
-      ['ad', 'telefon', 'plaka', 'aciklama', 'web_sitesi'].forEach((n) => fd.append(n, form.elements[n].value));
-      fd.append('kvkk', '1');
+      // Tüm alanlar formdan alınır; dosya alanları boşaltılıp küçültülmüş fotoğraflar eklenir.
+      const fd = new FormData(form);
+      fd.delete('fotograf');
       photos.forEach((p, i) => fd.append('fotograf', p.blob, `foto-${i + 1}.jpg`));
 
       const btn = form.querySelector('button[type="submit"]');

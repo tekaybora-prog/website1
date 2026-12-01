@@ -50,5 +50,7 @@ Eski site dosyaları `public_html` içinden siliniyor. Ardından WordPress ana a
 - [11 · Teknoloji seçimi](11-teknoloji-secimi.md)
 - [12 · Yerel prototip](12-prototip.md)
 - [13 · Görseller](13-gorseller.md)
+- [14 · Depoya neler girmez](14-gitignore-kilavuzu.md)
+- [İleri planlar: yönetim paneli, dağıtım, güvenlik, veri](../plans/README.md)
 - [Kararlar günlüğü](kararlar.md)
 - [Açık işler](acik-isler.md)

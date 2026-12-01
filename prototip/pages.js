@@ -1,15 +1,48 @@
 'use strict';
 
-const { site, groups, products, healthProducts, otherProducts, healthCompare, faqs, photos, whatsappLink, findProduct } = require('./content');
+const fs = require('node:fs');
+const path = require('node:path');
+const { site, groups, products, healthProducts, otherProducts, healthCompare, faqs, photos, claimQuestions, cookieCategories, cookieTable, whatsappLink, findProduct } = require('./content');
+
+// Yasal sayfalar: alt bilgide, çerez panelinde ve formlarda bu liste kullanılır.
+const LEGAL_PAGES = [
+  ['/kvkk', 'KVKK Aydınlatma Metni'],
+  ['/gizlilik-politikasi', 'Gizlilik Politikası'],
+  ['/cerez-politikasi', 'Çerez Politikası'],
+  ['/ticari-ileti-onayi', 'Ticari Elektronik İleti Onay Metni'],
+];
+const LEGAL_PATHS = LEGAL_PAGES.map(([href]) => href);
+const { LEGAL } = require('./yasal');
 
 /*
- * Duyarlı fotoğraf: telefonda 800 px'lik küçük dosya, geniş ekranda büyük dosya yüklenir.
+ * Duyarlı fotoğraf. Dosyalar assets/img/ içinde:
+ *   <ad>.webp            büyük dosya (genişliği content.js → photos.w)
+ *   <ad>-<genişlik>.webp  başka boyutlar (ör. hero-aile-800.webp, hero-aile-2400.webp)
+ * Yeni bir boyut eklemek için dosyayı bu adla klasöre koymak yeter, srcset kendiliğinden oluşur.
  * width/height verilir ki sayfa yüklenirken kayma olmasın. Dekoratifse alt="" kullanılır.
  */
+const IMG_DIR = path.join(__dirname, '..', 'assets', 'img');
+function photoSources(name, bigWidth) {
+  // ponytail: her çağrıda klasörü okur (~15 fotoğraf/sayfa); site büyürse açılışta bir kez okunup önbelleğe alınır
+  const files = fs.readdirSync(IMG_DIR);
+  const list = [];
+  for (const f of files) {
+    if (f === `${name}.webp`) list.push([`/assets/img/${f}`, bigWidth]);
+    else if (f.startsWith(name + '-') && /^\d+$/.test(f.slice(name.length + 1, -5)) && f.endsWith('.webp')) {
+      list.push([`/assets/img/${f}`, Number(f.slice(name.length + 1, -5))]);
+    }
+  }
+  return list.sort((a, b) => a[1] - b[1]);
+}
+
 function photo(name, { sizes = '100vw', cls = '', eager = false, decorative = false } = {}) {
   const p = photos[name];
   if (!p) return '';
-  return `<img class="photo photo-pos-${p.pos}${cls ? ' ' + cls : ''}" src="/img/${name}-800.webp" srcset="/img/${name}-800.webp 800w, /img/${name}.webp ${p.w}w" sizes="${sizes}" width="${p.w}" height="${p.h}" alt="${decorative ? '' : esc(p.alt)}" ${eager ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async">`;
+  const list = photoSources(name, p.w);
+  if (!list.length) return '';
+  const fallback = list.find(([, w]) => w >= 800) || list[list.length - 1];
+  const srcset = list.map(([src, w]) => `${src} ${w}w`).join(', ');
+  return `<img class="photo photo-pos-${p.pos}${cls ? ' ' + cls : ''}" src="${fallback[0]}" srcset="${srcset}" sizes="${sizes}" width="${p.w}" height="${p.h}" alt="${decorative ? '' : esc(p.alt)}" ${eager ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async">`;
 }
 
 /* ---------- yardımcılar ---------- */
@@ -110,7 +143,7 @@ function layout({ title, description, path = '/', body, ctaHref = '/teklif' }) {
 <meta name="description" content="${esc(description || 'Trafik, kasko, DASK, konut, sağlık ve daha fazlası için ücretsiz sigorta teklifi alın.')}">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#00008F">
-<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/assets/icon/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/css/site.css">
 <script src="/js/site.js" defer></script>
 </head>
@@ -155,6 +188,7 @@ ${footer()}
   <a href="${whatsappLink()}" target="_blank" rel="noopener">${icon('whatsapp')}<span>WhatsApp</span></a>
   <a class="mobile-bar-cta" href="${ctaHref}">${icon('arrow')}<span>Teklif Al</span></a>
 </nav>
+${cookiePanel(LEGAL_PATHS.includes(path))}
 </body>
 </html>`;
 }
@@ -165,7 +199,7 @@ function footer() {
   <div class="container footer-grid">
     <div>
       <p class="footer-brand"><strong>Hande</strong> Sigorta</p>
-      <p class="muted-inv">${esc(site.agencyTitle)}<br>AXA Sigorta acentesi <span class="tag tag-inv">ibare AXA onayı bekliyor</span><br>Levha kayıt no: ${esc(site.licenseNo)}</p>
+      <p class="muted-inv">${esc(site.agencyTitle)}<br>${esc(site.axaStatement)}${site.axaStatementApproved ? '' : ' <span class="tag tag-inv">ibare AXA onayı bekliyor</span>'}<br>Levha kayıt no: ${esc(site.licenseNo)}${site.licenseNo.startsWith('[') ? ' <span class="tag tag-inv">bekleniyor</span>' : ''}</p>
     </div>
     <div>
       <p class="footer-title">Ürünlerimiz</p>
@@ -186,11 +220,47 @@ function footer() {
   <div class="container footer-bottom">
     <p>© ${new Date().getFullYear()} Hande Sigorta</p>
     <ul class="footer-legal">
-      <li><a href="/kvkk">KVKK Aydınlatma Metni</a></li>
-      <li><a href="/cerez-politikasi">Çerez Politikası</a></li>
+      ${LEGAL_PAGES.map(([href, label]) => `<li><a href="${href}">${label}</a></li>`).join('')}
+      <li><button class="link-btn" type="button" data-cookie-open>Çerez ayarları</button></li>
     </ul>
   </div>
 </footer>`;
+}
+
+/*
+ * Çerez paneli. İlk ziyarette tüm ekranı kaplar ve seçim yapılmadan site kullanılamaz
+ * (arka plan "inert" olur). "Tümünü reddet" düğmesi "Tümünü kabul et" ile aynı görünür ve aynı kolaylıktadır:
+ * reddetmek siteyi kullanmaya engel değildir (çerez duvarı değildir).
+ * Yasal sayfalarda panel alta yerleşir ve metni okumayı engellemez.
+ * JavaScript kapalıysa panel görünmez; o durumda zaten yalnızca zorunlu çerezler kullanılır (hiç çerez yazılmaz).
+ */
+function cookiePanel(docked) {
+  const opts = cookieCategories
+    .map(
+      (c) => `<li class="cookie-opt">
+        <label>
+          <input type="checkbox" name="${c.id}" value="1"${c.required ? ' checked disabled' : ''}>
+          <span><strong>${esc(c.name)}</strong>${c.required ? ' <span class="tag tag-ok">Her zaman açık</span>' : ''}${c.inUse ? '' : ' <span class="tag">Kullanılmıyor</span>'}<small>${esc(c.text)}</small></span>
+        </label>
+      </li>`
+    )
+    .join('');
+  return `<div class="cookie-overlay${docked ? ' cookie-docked' : ''}" data-cookie-panel hidden>
+  <div class="cookie-dialog" role="dialog" aria-modal="${docked ? 'false' : 'true'}" aria-labelledby="cerez-baslik" aria-describedby="cerez-aciklama" tabindex="-1">
+    <h2 id="cerez-baslik">${icon('info', 'icon')} Çerez tercihleriniz</h2>
+    <p id="cerez-aciklama">Sitemizin çalışması için yalnızca gerekli çerezleri kullanıyoruz. Diğer çerezler yalnızca izin verirseniz kullanılır. Tercihinizi istediğiniz zaman sayfanın altındaki <strong>Çerez ayarları</strong> bağlantısından değiştirebilirsiniz.</p>
+    <p class="cookie-links">${LEGAL_PAGES.slice(0, 3).map(([href, label]) => `<a href="${href}">${label}</a>`).join('')}</p>
+    <div id="cerez-secenekler" data-cookie-options hidden>
+      <ul class="cookie-opts">${opts}</ul>
+    </div>
+    <div class="cookie-actions">
+      <button class="btn btn-primary" type="button" data-cookie="reject">Tümünü reddet</button>
+      <button class="btn btn-primary" type="button" data-cookie="customize" aria-expanded="false" aria-controls="cerez-secenekler">Tercihleri yönet</button>
+      <button class="btn btn-primary" type="button" data-cookie="save" hidden>Seçimlerimi kaydet</button>
+      <button class="btn btn-primary" type="button" data-cookie="accept">Tümünü kabul et</button>
+    </div>
+  </div>
+</div>`;
 }
 
 /* ---------- teklif formu ---------- */
@@ -219,7 +289,18 @@ function quoteForm({ id = 'tf', selected = '', errors = {}, values = {}, compact
   const summary = Object.keys(errors).length
     ? '<div class="form-alert" role="alert">Lütfen işaretli alanları kontrol edin.</div>'
     : '';
-  return `<form class="quote-form" action="/api/teklif" method="post" novalidate data-quote-form>
+  // Her teklif alanında önce telefon ve WhatsApp, form ondan sonra gelir.
+  const p = findProduct(sel);
+  const wa = whatsappLink(p ? `Merhaba, ${p.name} için teklif almak istiyorum.` : undefined);
+  return `<div class="quick-contact">
+  <p class="quick-contact-title">Hemen ulaşın</p>
+  <div class="quick-contact-actions">
+    <a class="btn btn-ghost" href="${site.phoneHref}">${icon('phone', 'icon icon-sm')}<span>Ara<small>Hafta içi 08:00 – 17:00</small></span></a>
+    <a class="btn btn-ghost" href="${wa}" target="_blank" rel="noopener">${icon('whatsapp', 'icon icon-sm')}<span>WhatsApp<small>7/24 yazın</small></span></a>
+  </div>
+  <p class="quick-contact-or"><span>ya da formu doldurun, sizi arayalım</span></p>
+</div>
+<form class="quote-form" action="/api/teklif" method="post" novalidate data-quote-form>
   ${summary}
   <div class="field">
     <label for="${id}-urun">Sigorta türü</label>
@@ -253,7 +334,7 @@ function quoteForm({ id = 'tf', selected = '', errors = {}, values = {}, compact
   ${fieldError(errors, 'kvkk', `${id}-kvkk`)}
   <div class="check">
     <input id="${id}-pazarlama" name="pazarlama" type="checkbox" value="1"${values.pazarlama ? ' checked' : ''}>
-    <label for="${id}-pazarlama">Kampanya ve poliçe yenileme hatırlatmalarının bana telefon, SMS veya WhatsApp ile iletilmesine izin veriyorum. <span class="optional">(isteğe bağlı)</span></label>
+    <label for="${id}-pazarlama"><a href="/ticari-ileti-onayi" target="_blank" rel="noopener">Ticari Elektronik İleti Onay Metni</a> kapsamında kampanya ve poliçe yenileme hatırlatmalarının bana telefon, SMS veya WhatsApp ile iletilmesine izin veriyorum. <span class="optional">(isteğe bağlı)</span></label>
   </div>
   <input type="hidden" name="kaynak" value="${esc(source)}">
   <button class="btn btn-primary btn-block btn-lg" type="submit">Ücretsiz teklif iste</button>
@@ -384,17 +465,21 @@ function badge247(cls = '') {
   return `<span class="badge-247${cls ? ' ' + cls : ''}">${icon('clock', 'icon icon-xs')} 7/24 açık</span>`;
 }
 
-function contactCta() {
+function contactCta({
+  title = 'Aklınıza takılan bir soru mu var?',
+  text = `Teklif formu ve WhatsApp hattımız <strong>7/24 açık</strong>. Mesai saatlerinde (${esc(site.hoursInline)}) telefonla da hemen yardımcı oluyoruz.`,
+  waText,
+} = {}) {
   return `<section class="section">
   <div class="container">
     <div class="cta-band">
       <div>
-        <h2>Aklınıza takılan bir soru mu var?</h2>
-        <p>Teklif formu ve WhatsApp hattımız <strong>7/24 açık</strong>. Mesai saatlerinde (${esc(site.hoursInline)}) telefonla da hemen yardımcı oluyoruz.</p>
+        <h2>${title}</h2>
+        <p>${text}</p>
       </div>
       <div class="cta-actions">
         <a class="btn btn-light btn-lg" href="${site.phoneHref}">${icon('phone', 'icon icon-sm')} ${site.phoneDisplay}</a>
-        <a class="btn btn-outline-light btn-lg" href="${whatsappLink()}" target="_blank" rel="noopener">${icon('whatsapp', 'icon icon-sm')} WhatsApp</a>
+        <a class="btn btn-outline-light btn-lg" href="${whatsappLink(waText)}" target="_blank" rel="noopener">${icon('whatsapp', 'icon icon-sm')} WhatsApp</a>
       </div>
     </div>
   </div>
@@ -643,11 +728,6 @@ function quote({ urun = '', errors = {}, values = {} } = {}) {
         <li>Sizi arayıp birkaç bilgiyi birlikte tamamlarız.</li>
         <li>Size uygun teklifi iletiriz. Karar tamamen sizindir.</li>
       </ol>
-      <p>Beklemek istemiyor musunuz?</p>
-      <div class="inline-actions">
-        <a class="btn btn-ghost" href="${site.phoneHref}">${icon('phone', 'icon icon-sm')} ${site.phoneDisplay}</a>
-        <a class="btn btn-ghost" href="${whatsappLink()}" target="_blank" rel="noopener">${icon('whatsapp', 'icon icon-sm')} WhatsApp</a>
-      </div>
     </aside>
   </div>
 </section>`;
@@ -680,6 +760,25 @@ function thanks({ hasar = null } = {}) {
  * JavaScript fotoğrafları küçültür (en uzun kenar 1600 px, JPEG) ve ilerleme çubuğuyla yükler.
  * JavaScript kapalıysa form normal multipart gönderimle de çalışır.
  */
+function todayIso() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+// Radyo düğmeli soru grubu (fieldset + legend: ekran okuyucular soruyu seçeneklerle birlikte okur)
+function choiceGroup(name, legend, { required = false, optional = false, hint = '' } = {}) {
+  const id = `hasar-${name}`;
+  const opts = claimQuestions[name]
+    .map(([v, label], i) => `<label class="choice-option"><input type="radio" name="${name}" value="${v}"${required && i === 0 ? ' required' : ''}><span>${esc(label)}</span></label>`)
+    .join('');
+  return `<fieldset class="choice" id="${id}" aria-describedby="${id}-hata">
+    <legend>${esc(legend)}${optional ? ' <span class="optional">(isteğe bağlı)</span>' : ''}</legend>
+    ${hint ? `<p class="choice-hint">${hint}</p>` : ''}
+    <div class="choice-options">${opts}</div>
+    <p class="field-error" id="${id}-hata" hidden></p>
+  </fieldset>`;
+}
+
 function claimForm() {
   return `<form class="claim-form" id="hasar-formu" action="/api/hasar" method="post" enctype="multipart/form-data" novalidate data-claim-form>
   <div class="photo-picker">
@@ -698,6 +797,36 @@ function claimForm() {
     <p class="photo-count" data-photo-count>Henüz fotoğraf eklenmedi.</p>
     <p class="field-error" id="hasar-fotograf-hata" hidden></p>
   </div>
+  <h3 class="claim-form-title">Kaza bilgileri</h3>
+  <div class="field-row">
+    <div class="field">
+      <label for="hasar-tarih">Kaza tarihi</label>
+      <input id="hasar-tarih" name="tarih" type="date" max="${todayIso()}" required aria-describedby="hasar-tarih-hata">
+      <p class="field-error" id="hasar-tarih-hata" hidden></p>
+    </div>
+    <div class="field">
+      <label for="hasar-saat">Yaklaşık saati <span class="optional">(isteğe bağlı)</span></label>
+      <input id="hasar-saat" name="saat" type="time">
+    </div>
+  </div>
+  <div class="field">
+    <label for="hasar-yer">Kaza yeri <span class="optional">(il, ilçe ya da cadde)</span></label>
+    <input id="hasar-yer" name="yer" type="text" maxlength="120" autocomplete="off" placeholder="Örn. Şişli, Büyükdere Cad.">
+  </div>
+  ${choiceGroup('tur', 'Kaza nasıl gerçekleşti?', { required: true })}
+  ${choiceGroup('yarali', 'Kazada yaralanan var mı?', { required: true, hint: 'Yaralı varsa önce <a href="tel:112">112</a>’yi arayın. Bu formu sonra da gönderebilirsiniz.' })}
+  ${choiceGroup('tutanak', 'Tutanak durumu', { optional: true })}
+  ${choiceGroup('police', 'Hangi sigortanızdan işlem istiyorsunuz?', { optional: true })}
+  ${choiceGroup('arac', 'Aracınız şu an', { optional: true })}
+  <div class="field">
+    <label for="hasar-aciklama">Kaza nasıl oldu? <span class="optional">(isteğe bağlı, kısaca)</span></label>
+    <textarea id="hasar-aciklama" name="aciklama" rows="3" maxlength="1000" placeholder="Örn. Kırmızı ışıkta beklerken arkadan çarpıldım."></textarea>
+  </div>
+  <div class="field">
+    <label for="hasar-plaka">Aracınızın plakası <span class="optional">(isteğe bağlı)</span></label>
+    <input id="hasar-plaka" name="plaka" type="text" autocapitalize="characters" autocomplete="off" maxlength="12" placeholder="34 ABC 123">
+  </div>
+  <h3 class="claim-form-title">Size ulaşabilmemiz için</h3>
   <div class="field-row">
     <div class="field">
       <label for="hasar-ad">Adınız soyadınız</label>
@@ -709,14 +838,6 @@ function claimForm() {
       <input id="hasar-telefon" name="telefon" type="tel" inputmode="tel" autocomplete="tel" placeholder="05XX XXX XX XX" maxlength="20" required aria-describedby="hasar-telefon-hata">
       <p class="field-error" id="hasar-telefon-hata" hidden></p>
     </div>
-  </div>
-  <div class="field">
-    <label for="hasar-plaka">Aracınızın plakası <span class="optional">(isteğe bağlı)</span></label>
-    <input id="hasar-plaka" name="plaka" type="text" autocapitalize="characters" autocomplete="off" maxlength="12" placeholder="34 ABC 123">
-  </div>
-  <div class="field">
-    <label for="hasar-aciklama">Ne oldu? <span class="optional">(isteğe bağlı, kısaca)</span></label>
-    <textarea id="hasar-aciklama" name="aciklama" rows="3" maxlength="1000"></textarea>
   </div>
   <div class="hp" aria-hidden="true"><label for="hasar-web">Web siteniz</label><input id="hasar-web" name="web_sitesi" type="text" tabindex="-1" autocomplete="off"></div>
   <div class="check">
@@ -867,7 +988,11 @@ function accident() {
     <div class="card claim-card">${claimForm()}</div>
   </div>
 </section>
-${contactCta()}`;
+${contactCta({
+  title: 'Kazadan sonra hangi adımı atacağınızdan emin değil misiniz?',
+  text: `Tutanak, fotoğraf, çekici ya da evrak konusunda takıldığınız her adımda bize sorun. Hasar bildirimi ve WhatsApp hattımız <strong>7/24 açık</strong>, mesai saatlerinde (${esc(site.hoursInline)}) telefonla da yanınızdayız.`,
+  waText: 'Merhaba, kaza / hasar süreciyle ilgili bir sorum var.',
+})}`;
   return layout({ title: 'Kaza Sonrası', description: 'Trafik kazası sonrası adım adım ne yapmalı: güvenlik, fotoğraf, tutanak ve hasar bildirimi.', path: '/kaza-sonrasi', body });
 }
 
@@ -996,18 +1121,17 @@ function contact({ errors = {}, values = {} } = {}) {
 }
 
 function legal(kind) {
-  const map = {
-    kvkk: ['KVKK Aydınlatma Metni', '/kvkk'],
-    cerez: ['Çerez Politikası', '/cerez-politikasi'],
-  };
-  const [title, path] = map[kind];
+  const { title, path, description, body: text } = LEGAL[kind];
   const body = `
-<section class="page-hero"><div class="container"><h1>${title}</h1></div></section>
-<section class="section"><div class="container narrow prose">
-  <p class="placeholder">[Bu metin bir hukukçu ve/veya AXA ile birlikte hazırlanacak. Prototipte yer tutucudur.]</p>
-  ${kind === 'cerez' ? '<p>Bu prototip çerez kullanmaz. Yayın sürümünde yalnızca zorunlu çerezler varsayılan olarak açık olacak, diğerleri izne bağlı olacak.</p>' : ''}
+<section class="page-hero"><div class="container narrow">
+  <nav class="breadcrumb" aria-label="Sayfa konumu"><ol><li><a href="/">Ana sayfa</a></li><li aria-current="page">${title}</li></ol></nav>
+  <h1>${title}</h1>
+</div></section>
+<section class="section"><div class="container narrow">
+  <nav class="legal-nav" aria-label="Yasal metinler"><ul>${LEGAL_PAGES.map(([href, label]) => `<li><a href="${href}"${href === path ? ' aria-current="page"' : ''}>${label}</a></li>`).join('')}</ul></nav>
+  <article class="prose legal">${text()}</article>
 </div></section>`;
-  return layout({ title, path, body });
+  return layout({ title, description, path, body });
 }
 
 function notFound() {
@@ -1022,7 +1146,32 @@ function notFound() {
 
 /* ---------- yerel kayıt görüntüleyici (yalnızca prototip) ---------- */
 
-function leadsAdmin(leads, { onlyConsent }) {
+function adminBar(user) {
+  return `<form class="inline-actions" action="/yonetim/cikis" method="post"><span class="muted">Giriş yapan: ${esc(user)}</span> <button class="btn btn-ghost" type="submit">Çıkış yap</button></form>`;
+}
+
+// GEÇİCİ giriş (karar #44): hesaplar prototip/hesaplar.json içinde düz metin durur.
+function adminLogin({ error = '', eposta = '' } = {}) {
+  const body = `
+<section class="section"><div class="container narrow"><div class="card">
+  <h1>Yönetim girişi <span class="tag tag-warn">yalnızca prototip</span></h1>
+  <form class="quote-form" action="/yonetim/giris" method="post">
+    ${error ? `<div class="form-alert" role="alert">${esc(error)}</div>` : ''}
+    <div class="field">
+      <label for="giris-eposta">E-posta</label>
+      <input id="giris-eposta" name="eposta" type="email" autocomplete="username" maxlength="120" required value="${esc(eposta)}">
+    </div>
+    <div class="field">
+      <label for="giris-sifre">Şifre</label>
+      <input id="giris-sifre" name="sifre" type="password" autocomplete="current-password" maxlength="200" required>
+    </div>
+    <button class="btn btn-primary btn-block btn-lg" type="submit">Giriş yap</button>
+  </form>
+</div></div></section>`;
+  return layout({ title: error ? 'Hata: Yönetim girişi' : 'Yönetim girişi', path: '/yonetim', body });
+}
+
+function leadsAdmin(leads, { onlyConsent, user = '' }) {
   const productName = (slug) => (findProduct(slug) || { name: slug === 'genel' ? 'Genel' : slug }).name;
   const rows = leads
     .map(
@@ -1031,12 +1180,14 @@ function leadsAdmin(leads, { onlyConsent }) {
     .join('');
   const body = `
 <section class="section"><div class="container">
+  ${adminBar(user)}
   <h1>Teklif talepleri <span class="tag tag-warn">yalnızca prototip</span></h1>
   <p class="muted">Yayın sürümünde bu liste WordPress içinde Flamingo ile tutulacak. Buradaki kayıtlar <code>prototip/veri/teklifler.jsonl</code> dosyasındadır.</p>
   <div class="inline-actions">
     <a class="btn ${onlyConsent ? 'btn-ghost' : 'btn-primary'}" href="/yonetim/teklifler">Tümü</a>
     <a class="btn ${onlyConsent ? 'btn-primary' : 'btn-ghost'}" href="/yonetim/teklifler?onayli=1">Yalnızca pazarlama izni olanlar</a>
     <a class="btn btn-ghost" href="/yonetim/teklifler.csv${onlyConsent ? '?onayli=1' : ''}">CSV indir</a>
+    <a class="btn btn-ghost" href="/yonetim/hasar">Hasar bildirimleri</a>
   </div>
   <div class="table-wrap"><table class="data-table">
     <caption class="sr-only">Teklif talepleri</caption>
@@ -1047,12 +1198,20 @@ function leadsAdmin(leads, { onlyConsent }) {
   return layout({ title: 'Teklif talepleri', path: '/yonetim', body });
 }
 
-function claimsAdmin(claims) {
+function claimsAdmin(claims, { user = '' } = {}) {
   const rows = claims
     .map(
       (c) => `<article class="card claim-admin">
       <header><h2>${esc(c.id)}</h2><p class="muted">${esc(new Date(c.tarih).toLocaleString('tr-TR'))}</p></header>
       <p><strong>${esc(c.ad)}</strong> · ${esc(c.telefon)}${c.plaka ? ` · ${esc(c.plaka)}` : ''}</p>
+      ${c.kaza ? `<dl class="facts">${[
+        ['Kaza tarihi', [c.kaza.tarih, c.kaza.saat].filter(Boolean).join(' ')],
+        ['Yer', c.kaza.yer],
+        ...['tur', 'yarali', 'tutanak', 'police', 'arac'].map((k) => [k, (claimQuestions[k].find(([v]) => v === c.kaza[k]) || [])[1]]),
+      ]
+        .filter(([, v]) => v)
+        .map(([k, v]) => `<div><dt>${esc({ tur: 'Kaza türü', yarali: 'Yaralı', tutanak: 'Tutanak', police: 'Sigorta', arac: 'Araç' }[k] || k)}</dt><dd>${esc(v)}</dd></div>`)
+        .join('')}</dl>` : ''}
       ${c.aciklama ? `<p>${esc(c.aciklama)}</p>` : ''}
       <ul class="claim-admin-photos">${c.fotograflar
         .map((f) => `<li><a href="/yonetim/hasar/${esc(c.id)}/${esc(f)}" target="_blank" rel="noopener"><img src="/yonetim/hasar/${esc(c.id)}/${esc(f)}" alt="${esc(c.id)} ${esc(f)}" loading="lazy"></a></li>`)
@@ -1062,6 +1221,7 @@ function claimsAdmin(claims) {
     .join('');
   const body = `
 <section class="section"><div class="container">
+  ${adminBar(user)}
   <h1>Hasar bildirimleri <span class="tag tag-warn">yalnızca prototip</span></h1>
   <p class="muted">Kayıtlar <code>prototip/veri/hasar/</code> klasöründedir. Yayın sürümünde nerede tutulacağı henüz kararlaştırılmadı (bkz. docs/proje/09).</p>
   <div class="inline-actions"><a class="btn btn-ghost" href="/yonetim/teklifler">Teklif talepleri</a></div>
@@ -1070,4 +1230,4 @@ function claimsAdmin(claims) {
   return layout({ title: 'Hasar bildirimleri', path: '/yonetim', body });
 }
 
-module.exports = { home, product, quote, thanks, accident, about, contact, legal, notFound, leadsAdmin, claimsAdmin };
+module.exports = { home, product, quote, thanks, accident, about, contact, legal, notFound, adminLogin, leadsAdmin, claimsAdmin };

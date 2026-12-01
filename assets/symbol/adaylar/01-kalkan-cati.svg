@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="Kalkan + çatılı H (ev ve aile koruması)"><title>Kalkan + çatılı H (ev ve aile koruması)</title>
+<path fill="#00008F" d="M60 6 104 20V56c0 28-18 48-44 58C34 104 16 84 16 56V20Z"/>
+<path fill="#3B5BDB" opacity=".35" d="M60 6 104 20V56c0 28-18 48-44 58Z"/>
+<path d="M34 50 60 30 86 50" stroke="#fff" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+<rect x="38" y="52" width="12" height="40" rx="3" fill="#fff"/><rect x="70" y="52" width="12" height="40" rx="3" fill="#fff"/><rect x="38" y="66" width="44" height="10" fill="#fff"/></svg>
